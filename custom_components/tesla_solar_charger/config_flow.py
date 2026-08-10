@@ -252,10 +252,13 @@ class TeslaSolarChargerOptionsFlow(OptionsFlow):
                 self.hass.config_entries.async_update_entry(
                     self.config_entry,
                     data=new_data,
-                    options=new_options,
                     title=user_input.get("name", DEFAULT_NAME),
                 )
-                return self.async_create_entry(title="", data={})
+                # Home Assistant persists an OptionsFlow create-entry result as
+                # ConfigEntry.options. Return the existing runtime options so
+                # completing this structural configuration flow cannot erase
+                # values written by the dashboard entities.
+                return self.async_create_entry(title="", data=new_options)
 
         # Merge current data with options for form defaults
         defaults = {**self.config_entry.data, **self.config_entry.options}

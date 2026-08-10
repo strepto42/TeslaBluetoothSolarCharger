@@ -50,6 +50,8 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry
+        self.entry_data_snapshot = dict(entry.data)
+        self.entry_title_snapshot = entry.title
 
         # Get update interval from options or use default
         update_interval = entry.options.get(
@@ -64,8 +66,15 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
         # Initialize state
-        self._mode: Mode = Mode.SOLAR_ONLY
-        self._master_enabled: bool = True
+        saved_mode = entry.options.get("mode", Mode.SOLAR_ONLY.value)
+        try:
+            self._mode: Mode = Mode(saved_mode)
+        except (TypeError, ValueError):
+            _LOGGER.warning("Invalid saved mode %r; using Solar Only", saved_mode)
+            self._mode = Mode.SOLAR_ONLY
+        self._master_enabled: bool = bool(
+            entry.options.get("master_enabled", True)
+        )
         self._controller_state: ControllerState = ControllerState.IDLE
         self._commanded_amps: int | None = None
         self._is_charging: bool = False
