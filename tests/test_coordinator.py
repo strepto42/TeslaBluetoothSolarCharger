@@ -1720,6 +1720,76 @@ class TestAmpsResetInNonChargingStates:
         assert coordinator._commanded_amps == 10
 
     @pytest.mark.asyncio
+    async def test_stopping_opt_in_reduces_to_minimum_without_redundant_send(
+        self,
+        coordinator: TeslaSolarChargerCoordinator,
+        mock_hass: MagicMock,
+        mock_config_entry: ConfigEntry,
+    ):
+        mock_config_entry.options["reduce_current_during_stop_delay"] = True
+        mock_config_entry.options["min_amps"] = 6
+        coordinator._controller_state = ControllerState.STOPPING
+        coordinator._stop_timer_start = time.monotonic()
+        coordinator._is_charging = True
+
+        def get_state(entity_id: str):
+            states = {
+                "sensor.solar_production": State(
+                    entity_id, "0", {"unit_of_measurement": "W"}
+                ),
+                "sensor.home_consumption": State(
+                    entity_id, "3000", {"unit_of_measurement": "W"}
+                ),
+                "sensor.tesla_charging_state": State(
+                    entity_id, "Charging", {}
+                ),
+            }
+            return states.get(entity_id)
+
+        mock_hass.states.get = MagicMock(side_effect=get_state)
+        await coordinator._async_update_data()
+
+        assert self._amps_set_calls(mock_hass) == [6]
+        assert coordinator._commanded_amps == 6
+
+        mock_hass.services.async_call.reset_mock()
+        await coordinator._async_update_data()
+        assert self._amps_set_calls(mock_hass) == []
+
+    @pytest.mark.asyncio
+    async def test_stopping_opt_in_recovers_and_increases_current(
+        self,
+        coordinator: TeslaSolarChargerCoordinator,
+        mock_hass: MagicMock,
+        mock_config_entry: ConfigEntry,
+    ):
+        mock_config_entry.options["reduce_current_during_stop_delay"] = True
+        coordinator._controller_state = ControllerState.STOPPING
+        coordinator._stop_timer_start = time.monotonic()
+        coordinator._commanded_amps = 5
+        coordinator._is_charging = True
+
+        def get_state(entity_id: str):
+            states = {
+                "sensor.solar_production": State(
+                    entity_id, "5000", {"unit_of_measurement": "W"}
+                ),
+                "sensor.home_consumption": State(
+                    entity_id, "1650", {"unit_of_measurement": "W"}
+                ),
+                "sensor.tesla_charging_state": State(
+                    entity_id, "Charging", {}
+                ),
+            }
+            return states.get(entity_id)
+
+        mock_hass.states.get = MagicMock(side_effect=get_state)
+        await coordinator._async_update_data()
+
+        assert coordinator._controller_state == ControllerState.TRACKING
+        assert coordinator._commanded_amps > 5
+
+    @pytest.mark.asyncio
     async def test_idle_with_not_plugged_in_does_not_send_amps(
         self, coordinator: TeslaSolarChargerCoordinator, mock_hass: MagicMock
     ):

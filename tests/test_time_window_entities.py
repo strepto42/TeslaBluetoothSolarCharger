@@ -137,3 +137,47 @@ class TestTimeWindowBinarySensor:
 
         coordinator.data = {"time_window_active": False}
         assert sensor.is_on is False
+
+
+class TestReduceCurrentDuringStopDelaySwitch:
+    """The STOPPING-current behavior is opt-in and persisted."""
+
+    def test_defaults_off_and_restores_saved_value(self):
+        from custom_components.tesla_solar_charger.switch import (
+            TeslaSolarChargerReduceCurrentDuringStopDelaySwitch,
+        )
+
+        coordinator = MagicMock()
+        entry = MagicMock()
+        entry.entry_id = "test"
+        entry.options = {}
+        switch = TeslaSolarChargerReduceCurrentDuringStopDelaySwitch(
+            coordinator, entry
+        )
+        assert switch.is_on is False
+
+        entry.options = {"reduce_current_during_stop_delay": True}
+        restored = TeslaSolarChargerReduceCurrentDuringStopDelaySwitch(
+            coordinator, entry
+        )
+        assert restored.is_on is True
+
+    @pytest.mark.asyncio
+    async def test_turn_on_persists(self, mock_hass, mock_config_entry):
+        from custom_components.tesla_solar_charger.switch import (
+            TeslaSolarChargerReduceCurrentDuringStopDelaySwitch,
+        )
+
+        coordinator = MagicMock()
+        coordinator.async_request_refresh = AsyncMock()
+        switch = TeslaSolarChargerReduceCurrentDuringStopDelaySwitch(
+            coordinator, mock_config_entry
+        )
+        switch.hass = mock_hass
+
+        await switch.async_turn_on()
+
+        saved = mock_hass.config_entries.async_update_entry.call_args.kwargs[
+            "options"
+        ]
+        assert saved["reduce_current_during_stop_delay"] is True
