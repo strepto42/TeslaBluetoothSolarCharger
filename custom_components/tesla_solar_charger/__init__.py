@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, PLATFORMS
+from .const import DEFAULT_UPDATE_INTERVAL_SECONDS, DOMAIN, PLATFORMS
 from .coordinator import TeslaSolarChargerCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,7 +56,29 @@ async def async_unload_entry(
 async def async_options_update_listener(
     hass: HomeAssistant, entry: TeslaSolarChargerConfigEntry
 ) -> None:
-    """Handle options update."""
-    _LOGGER.debug("Options updated, reloading Tesla Solar Charger: %s", entry.title)
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Apply runtime options live; reload only when entity bindings change."""
+    coordinator = entry.runtime_data
+
+    bindings_changed = (
+        dict(entry.data) != coordinator.entry_data_snapshot
+        or entry.title != coordinator.entry_title_snapshot
+    )
+    if bindings_changed:
+        _LOGGER.debug(
+            "Entity bindings changed, reloading Tesla Solar Charger: %s",
+            entry.title,
+        )
+        await hass.config_entries.async_reload(entry.entry_id)
+        return
+
+    seconds = int(
+        entry.options.get(
+            "update_interval_seconds", DEFAULT_UPDATE_INTERVAL_SECONDS
+        )
+    )
+    coordinator.update_interval = timedelta(seconds=seconds)
+    _LOGGER.debug(
+        "Runtime options updated without integration reload: %s", entry.title
+    )
+    await coordinator.async_request_refresh()
 

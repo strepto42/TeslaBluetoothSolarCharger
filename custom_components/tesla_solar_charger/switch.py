@@ -60,15 +60,22 @@ class TeslaSolarChargerMasterSwitch(CoordinatorEntity[TeslaSolarChargerCoordinat
         """Return True if master enable is on."""
         return self.coordinator.master_enabled
 
+    async def _async_set(self, enabled: bool) -> None:
+        """Persist and apply master enable."""
+        new_options = {**self._entry.options, "master_enabled": enabled}
+        self.hass.config_entries.async_update_entry(
+            self._entry, options=new_options
+        )
+        self.coordinator.master_enabled = enabled
+        await self.coordinator.async_request_refresh()
+
     async def async_turn_on(self, **kwargs) -> None:
         """Turn on master enable."""
-        self.coordinator.master_enabled = True
-        await self.coordinator.async_request_refresh()
+        await self._async_set(True)
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn off master enable."""
-        self.coordinator.master_enabled = False
-        await self.coordinator.async_request_refresh()
+        await self._async_set(False)
 
 
 class TeslaSolarChargerTimeWindowSwitch(
@@ -76,8 +83,7 @@ class TeslaSolarChargerTimeWindowSwitch(
 ):
     """Enable/disable cheap-rate time-window charging.
 
-    Unlike the master enable (in-memory), this persists to entry.options so
-    the schedule survives a restart.
+    This persists to entry.options so the schedule survives a restart.
     """
 
     _attr_has_entity_name = True

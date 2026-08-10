@@ -20,6 +20,7 @@ from .const import (
     BATTERY_PRIORITY_STYLE_HARD_CUTOFF,
     DEFAULT_BATTERY_PRIORITY_CHARGE_LIMIT_PCT,
     DEFAULT_BATTERY_PRIORITY_STYLE,
+    DEFAULT_CHARGING_PHASES,
     DEFAULT_MARGIN_W,
     DEFAULT_MAX_AMPS,
     DEFAULT_MIN_AMPS,
@@ -50,6 +51,10 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
         self.entry = entry
+        # Snapshot fields that require a full reload when changed. Runtime
+        # options can be applied live without rebuilding the integration.
+        self.entry_data_snapshot = dict(entry.data)
+        self.entry_title_snapshot = entry.title
 
         # Get update interval from options or use default
         update_interval = entry.options.get(
@@ -63,9 +68,16 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=update_interval),
         )
 
-        # Initialize state
-        self._mode: Mode = Mode.SOLAR_ONLY
-        self._master_enabled: bool = True
+        # Restore user-facing controls from persistent config-entry options.
+        saved_mode = entry.options.get("mode", Mode.SOLAR_ONLY.value)
+        try:
+            self._mode: Mode = Mode(saved_mode)
+        except (TypeError, ValueError):
+            _LOGGER.warning("Invalid saved mode %r; using Solar Only", saved_mode)
+            self._mode = Mode.SOLAR_ONLY
+        self._master_enabled: bool = bool(
+            entry.options.get("master_enabled", True)
+        )
         self._controller_state: ControllerState = ControllerState.IDLE
         self._commanded_amps: int | None = None
         self._is_charging: bool = False
@@ -117,6 +129,30 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _get_config_value(self, key: str, default: Any) -> Any:
         """Get config value from options or data with fallback to default."""
         return self.entry.options.get(key, self.entry.data.get(key, default))
+
+    def _charging_phase_count(self) -> int:
+        """Return configured charging phase count (1 or 3).
+
+        Older config entries do not contain this setting, so they remain
+        single-phase until the user explicitly selects three-phase.
+        """
+        try:
+            phases = int(
+                self.entry.data.get("charging_phases", DEFAULT_CHARGING_PHASES)
+            )
+        except (TypeError, ValueError):
+            phases = DEFAULT_CHARGING_PHASES
+        return 3 if phases == 3 else 1
+
+    def _charging_watts_per_amp(self) -> float:
+        """Return total charging power represented by one commanded amp.
+
+        The configured voltage is phase-to-neutral voltage (normally 230 V).
+        Tesla's charging-current setting is amps per phase, so total power is
+        approximately voltage * amps * phase_count.
+        """
+        voltage = float(self.entry.data.get("voltage", DEFAULT_VOLTAGE))
+        return self._charging_phase_count() * voltage
 
     def _read_power_w(self, entity_id: str) -> float | None:
         """Read power from a sensor and convert to watts.
@@ -260,7 +296,7 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         consumption_excludes_charging = self.entry.data.get(
             "consumption_excludes_charging", False
         )
-        voltage = self.entry.data.get("voltage", DEFAULT_VOLTAGE)
+        watts_per_amp = self._charging_watts_per_amp()
         
         # Calculate current charge power. Gated on _is_charging so the
         # back-out doesn't inflate household-load with a stale commanded
@@ -279,7 +315,7 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # the reconstruction by the measured consumption. When the meter
             # includes the EV, the EV cannot exceed the whole-house figure.
             current_charge_w = max(
-                0.0, min(voltage * self._commanded_amps, consumption_w)
+                0.0, min(watts_per_amp * self._commanded_amps, consumption_w)
             )
         
         # Compute excess
@@ -370,24 +406,25 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 deduction_a = bucket_a
                 break
 
-        voltage = self.entry.data.get("voltage", DEFAULT_VOLTAGE)
-        return max(0.0, excess_w - deduction_a * voltage)
+        watts_per_amp = self._charging_watts_per_amp()
+        return max(0.0, excess_w - deduction_a * watts_per_amp)
 
     def _compute_target_amps(self, excess_w: float) -> int:
         """Compute target charging amps from excess watts.
 
-        Returns floor(excess_w / voltage), clamped to [min_amps, max_amps].
+        Returns floor(excess_w / configured watts-per-amp), clamped to
+        [min_amps, max_amps].
         Zero/negative excess returns 0 to signal "stop charging" rather than
         clamping up to min_amps.
         """
         if excess_w <= 0:
             return 0
 
-        voltage = self.entry.data.get("voltage", DEFAULT_VOLTAGE)
+        watts_per_amp = self._charging_watts_per_amp()
         min_amps = int(self._get_config_value("min_amps", DEFAULT_MIN_AMPS))
         max_amps = int(self._get_config_value("max_amps", DEFAULT_MAX_AMPS))
 
-        target = int(excess_w // voltage)
+        target = int(excess_w // watts_per_amp)
         return max(min_amps, min(target, max_amps))
 
     def _transition(self, new_state: ControllerState, reason: str, **fields: Any) -> None:
@@ -442,8 +479,8 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "restart_delay_seconds", DEFAULT_RESTART_DELAY_SECONDS
         )
         min_amps = int(self._get_config_value("min_amps", DEFAULT_MIN_AMPS))
-        voltage = self.entry.data.get("voltage", DEFAULT_VOLTAGE)
-        min_charging_w = min_amps * voltage
+        watts_per_amp = self._charging_watts_per_amp()
+        min_charging_w = min_amps * watts_per_amp
 
         # DISABLED: Mode is Off or master disabled
         if self._mode == Mode.OFF or not self._master_enabled:
@@ -871,8 +908,10 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 target_amps = self._commanded_amps or 0
                 _LOGGER.debug("TRACKING with unavailable sensors: holding amps=%d", target_amps)
         elif self._controller_state == ControllerState.STOPPING:
-            # Hold current amps during stop timer
-            target_amps = self._commanded_amps or 0
+            # Immediately reduce to the configured minimum while the stop
+            # timer runs, limiting grid import during short solar dips.
+            target_amps = min_amps
+            _LOGGER.debug("STOPPING: reducing amps to minimum=%d", target_amps)
         
         # Send commands based on state. action_amps / action_switch capture
         # what was actually done (or why not) for the per-cycle debug trace.
@@ -899,8 +938,9 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     action_amps = await self._send_amps(0)
                 action_switch = await self._send_switch(on=False)
         elif self._controller_state == ControllerState.STOPPING:
-            # Hold amps but don't change switch during stop timer
-            action_amps = "hold"
+            # Apply minimum current immediately, but leave charging enabled
+            # until Stop Delay expires or sufficient excess returns.
+            action_amps = await self._send_amps(target_amps)
             action_switch = "hold"
         elif self._controller_state in (ControllerState.COOLDOWN, ControllerState.IDLE, ControllerState.DISABLED):
             # Belt-and-braces: while plugged in, zero out the proxy's amps
@@ -923,7 +963,7 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             target_amps=target_amps,
             action_amps=action_amps,
             action_switch=action_switch,
-            min_charging_w=min_amps * self.entry.data.get("voltage", DEFAULT_VOLTAGE),
+            min_charging_w=min_amps * self._charging_watts_per_amp(),
             time_window_active=time_window_active,
             battery_power_w=battery_power_w,
             battery_soc_pct=battery_soc_pct,
@@ -1067,6 +1107,8 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             f"charging_active={str(self._is_charging).lower()}",
             f"margin_w={num(margin_w)}",
             f"voltage={num(voltage)}",
+            f"phases={self._charging_phase_count()}",
+            f"watts_per_amp={num(self._charging_watts_per_amp())}",
             f"min_a={min_amps}",
             f"max_a={max_amps}",
             f"min_chg_w={num(min_charging_w)}",

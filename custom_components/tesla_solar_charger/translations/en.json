@@ -13,6 +13,7 @@
           "charging_switch": "Charging Switch Entity",
           "charging_state_sensor": "Charging State Sensor",
           "voltage": "Grid Voltage",
+          "charging_phases": "Charging system",
           "battery_power_sensor": "Home Battery Power Sensor (optional)",
           "battery_soc_sensor": "Home Battery State of Charge Sensor (optional)",
           "battery_power_positive_is_charging": "Battery power: positive value means charging"
@@ -24,8 +25,9 @@
           "consumption_excludes_charging": "Enable ONLY if your consumption sensor circuit does NOT include the EV charger. Leave OFF for most installations where the main meter sees all loads including EV charging.",
           "amps_number": "Select the number entity from your ESPHome Tesla BLE proxy that controls charging amperage. This is typically named something like 'Charging Amps' or 'Charge Current Limit'.",
           "charging_switch": "Select the switch entity from your ESPHome Tesla BLE proxy that starts/stops charging. This is typically named 'Charging' or 'Charge Enable'.",
-          "charging_state_sensor": "Select the sensor showing IEC 61851 charging state from your ESPHome BLE proxy. Values like 'Charging', 'Stopped', 'Disconnected'. Used to detect if car is plugged in.",
-          "voltage": "Your local grid voltage. Use 230V for Europe/Australia, 240V for UK, or 120V for North America. Used to calculate watts from amps.",
+          "charging_state_sensor": "Select the sensor showing IEC 61851 charging state from your ESPHome Tesla BLE proxy. Values like 'Charging', 'Stopped', 'Disconnected'. Used to detect if car is plugged in.",
+          "voltage": "Phase-to-neutral grid voltage. Use 230 V for a typical European installation. Do not enter 400 V for three-phase charging.",
+          "charging_phases": "Select Single-phase or Three-phase. For three-phase charging, total EV power is calculated as 3 × phase voltage × commanded amps.",
           "battery_power_sensor": "Optional. Sensor reporting home-battery instantaneous power in W or kW. Required together with the SoC sensor to enable battery-aware charging.",
           "battery_soc_sensor": "Optional. Sensor reporting home-battery state of charge as a percentage. Required together with the power sensor.",
           "battery_power_positive_is_charging": "Some battery integrations report charging as positive watts; others report discharging as positive. If your sensor reads positive while the battery is charging, leave this on. If positive means discharging, turn it off."
@@ -56,6 +58,7 @@
           "charging_switch": "Charging Switch Entity",
           "charging_state_sensor": "Charging State Sensor",
           "voltage": "Grid Voltage",
+          "charging_phases": "Charging system",
           "battery_power_sensor": "Home Battery Power Sensor (optional)",
           "battery_soc_sensor": "Home Battery State of Charge Sensor (optional)",
           "battery_power_positive_is_charging": "Battery power: positive value means charging"
@@ -68,7 +71,8 @@
           "amps_number": "The ESPHome BLE proxy's charging amps number entity.",
           "charging_switch": "The ESPHome BLE proxy's charging switch entity.",
           "charging_state_sensor": "The IEC 61851 state sensor from the BLE proxy.",
-          "voltage": "Your local grid voltage (230V EU, 240V UK, 120V US). Used for watts/amps conversion.",
+          "voltage": "Phase-to-neutral voltage (normally 230 V in Europe). Keep 230 V for three-phase systems; phase count is configured separately.",
+          "charging_phases": "Choose Single-phase or Three-phase. This changes every watts↔amps conversion used by solar tracking.",
           "battery_power_sensor": "Optional. Sensor reporting home-battery instantaneous power in W or kW. Required together with the SoC sensor.",
           "battery_soc_sensor": "Optional. Sensor reporting home-battery state of charge as a percentage. Required together with the power sensor.",
           "battery_power_positive_is_charging": "Sign convention for the battery power sensor. On: positive watts = charging. Off: positive watts = discharging."
