@@ -25,6 +25,7 @@ from .const import (
     DEFAULT_MIN_AMPS,
     DEFAULT_MIN_SOLAR_GENERATION_W,
     DEFAULT_RESTART_DELAY_SECONDS,
+    DEFAULT_REDUCE_CURRENT_DURING_STOP_DELAY,
     DEFAULT_STOP_DELAY_SECONDS,
     DEFAULT_TIME_WINDOW_ENABLED,
     DEFAULT_TIME_WINDOW_END,
@@ -871,8 +872,19 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 target_amps = self._commanded_amps or 0
                 _LOGGER.debug("TRACKING with unavailable sensors: holding amps=%d", target_amps)
         elif self._controller_state == ControllerState.STOPPING:
-            # Hold current amps during stop timer
-            target_amps = self._commanded_amps or 0
+            if self._get_config_value(
+                "reduce_current_during_stop_delay",
+                DEFAULT_REDUCE_CURRENT_DURING_STOP_DELAY,
+            ):
+                target_amps = min_amps
+                if self._commanded_amps != target_amps:
+                    _LOGGER.debug(
+                        "STOPPING: reducing charging current to configured "
+                        "minimum of %d A",
+                        target_amps,
+                    )
+            else:
+                target_amps = self._commanded_amps or 0
         
         # Send commands based on state. action_amps / action_switch capture
         # what was actually done (or why not) for the per-cycle debug trace.
@@ -899,8 +911,13 @@ class TeslaSolarChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     action_amps = await self._send_amps(0)
                 action_switch = await self._send_switch(on=False)
         elif self._controller_state == ControllerState.STOPPING:
-            # Hold amps but don't change switch during stop timer
-            action_amps = "hold"
+            if self._get_config_value(
+                "reduce_current_during_stop_delay",
+                DEFAULT_REDUCE_CURRENT_DURING_STOP_DELAY,
+            ):
+                action_amps = await self._send_amps(target_amps)
+            else:
+                action_amps = "hold"
             action_switch = "hold"
         elif self._controller_state in (ControllerState.COOLDOWN, ControllerState.IDLE, ControllerState.DISABLED):
             # Belt-and-braces: while plugged in, zero out the proxy's amps

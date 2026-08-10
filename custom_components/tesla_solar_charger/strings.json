@@ -127,6 +127,9 @@
       },
       "time_window_enabled": {
         "name": "Time Window Charging"
+      },
+      "reduce_current_during_stop_delay": {
+        "name": "Reduce current during Stop Delay"
       }
     },
     "time": {

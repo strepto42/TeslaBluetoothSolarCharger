@@ -88,6 +88,7 @@ edits the entity bindings above.
 | Minimum Solar Generation | Number (W) | 200 | Solar threshold below which Solar+Grid stops charging. |
 | Stop Delay | Number (s) | 360 | Wait time before STOPPING progresses to COOLDOWN (6 min). |
 | Restart Cooldown | Number (s) | 900 | Time in COOLDOWN before TRACKING can resume (15 min). Reduces contactor wear. |
+| Reduce current during Stop Delay | Switch | Off | Opt in to immediately reduce charging to Minimum Amps while STOPPING. |
 | Battery Priority Charge Limit | Number (%) | 80 | *(only when battery configured)* Home-battery SoC at/above which excess goes to EV. ChargeHQ recommends 60–90 %. |
 | Battery Priority Style | Select | Hard cutoff | *(only when battery configured)* `Hard cutoff` gates EV on/off at the limit (matches ChargeHQ docs). `Graduated` tapers EV deduction in 5 % bands above the limit (gentler, fewer contactor cycles). |
 

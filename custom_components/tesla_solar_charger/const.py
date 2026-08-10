@@ -16,6 +16,7 @@ DEFAULT_MARGIN_W = 0
 DEFAULT_MIN_SOLAR_GENERATION_W = 200
 DEFAULT_STOP_DELAY_SECONDS = 360  # 6 minutes
 DEFAULT_RESTART_DELAY_SECONDS = 900  # 15 minutes
+DEFAULT_REDUCE_CURRENT_DURING_STOP_DELAY = False
 
 # Time-window (cheap-rate) charging. An override for users on off-peak or
 # free-power tariffs: while the local clock is inside the window, charge at
