@@ -286,6 +286,7 @@ class TeslaSolarChargerDiagnosticsSensor(TeslaSolarChargerBaseSensor):
             "config_charging_switch": entry_data.get("charging_switch"),
             "config_charging_state_sensor": entry_data.get("charging_state_sensor"),
             "config_voltage": entry_data.get("voltage"),
+            "config_charging_phases": entry_data.get("charging_phases", 1),
             "config_min_amps": entry_options.get("min_amps"),
             "config_max_amps": entry_options.get("max_amps"),
             "config_margin_w": entry_options.get("margin_w"),

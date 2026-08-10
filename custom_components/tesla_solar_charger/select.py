@@ -75,10 +75,14 @@ class TeslaSolarChargerModeSelect(CoordinatorEntity[TeslaSolarChargerCoordinator
         _LOGGER.info("Mode selection requested: %s", option)
         for mode in Mode:
             if mode.value == option:
+                new_options = {**self._entry.options, "mode": mode.value}
+                self.hass.config_entries.async_update_entry(
+                    self._entry, options=new_options
+                )
                 self.coordinator.mode = mode
                 _LOGGER.info("Mode set to: %s, triggering refresh", mode.value)
-                break
-        await self.coordinator.async_request_refresh()
+                await self.coordinator.async_request_refresh()
+                return
 
 
 class TeslaSolarChargerBatteryPriorityStyleSelect(

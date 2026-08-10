@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import (
+    DEFAULT_CHARGING_PHASES,
     DEFAULT_NAME,
     DEFAULT_VOLTAGE,
     DOMAIN,
@@ -42,6 +43,7 @@ DATA_FIELDS: frozenset[str] = frozenset(
         "charging_switch",
         "charging_state_sensor",
         "voltage",
+        "charging_phases",
         "battery_power_sensor",
         "battery_soc_sensor",
         "battery_power_positive_is_charging",
@@ -163,6 +165,18 @@ def _bindings_schema(defaults: dict[str, Any]) -> dict[Any, Any]:
                 step=1,
                 unit_of_measurement="V",
                 mode=selector.NumberSelectorMode.BOX,
+            )
+        ),
+        vol.Required(
+            "charging_phases",
+            default=str(defaults.get("charging_phases", DEFAULT_CHARGING_PHASES)),
+        ): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[
+                    selector.SelectOptionDict(value="1", label="Single-phase"),
+                    selector.SelectOptionDict(value="3", label="Three-phase"),
+                ],
+                mode=selector.SelectSelectorMode.DROPDOWN,
             )
         ),
         vol.Optional(

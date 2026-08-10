@@ -9,6 +9,7 @@ PLATFORMS = ["select", "number", "switch", "sensor", "binary_sensor", "time"]
 # Default values
 DEFAULT_NAME = "Tesla Solar Charger"
 DEFAULT_VOLTAGE = 230
+DEFAULT_CHARGING_PHASES = 1  # 1 = single-phase, 3 = three-phase
 DEFAULT_UPDATE_INTERVAL_SECONDS = 5
 DEFAULT_MIN_AMPS = 5
 DEFAULT_MAX_AMPS = 32
