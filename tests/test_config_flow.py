@@ -289,11 +289,11 @@ class TestOptionsFlow:
             "voltage": 230,
         }
 
-        await options_flow.async_step_init(user_input=user_input)
+        result = await options_flow.async_step_init(user_input=user_input)
 
         call = mock_hass.config_entries.async_update_entry.call_args
         saved_data = call.kwargs["data"]
-        saved_options = call.kwargs["options"]
+        saved_options = result["data"]
 
         # Bindings live in data
         assert saved_data["production_sensor"] == "sensor.solar_production"
@@ -343,11 +343,9 @@ class TestOptionsFlow:
             "restart_delay_seconds": 1200,
         }
 
-        await options_flow.async_step_init(user_input=user_input)
+        result = await options_flow.async_step_init(user_input=user_input)
 
-        saved_options = mock_hass.config_entries.async_update_entry.call_args.kwargs[
-            "options"
-        ]
+        saved_options = result["data"]
         assert saved_options["min_amps"] == 8
         assert saved_options["max_amps"] == 24
         assert saved_options["margin_w"] == 250
@@ -641,11 +639,9 @@ class TestBatteryAwarenessConfigFlow:
             "stop_delay_seconds": 99,
         }
 
-        await options_flow.async_step_init(user_input=user_input)
+        result = await options_flow.async_step_init(user_input=user_input)
 
-        saved_options = mock_hass.config_entries.async_update_entry.call_args.kwargs[
-            "options"
-        ]
+        saved_options = result["data"]
         # Pre-existing values preserved, not overwritten by submitted input
         assert saved_options["update_interval_seconds"] == 45
         assert saved_options["stop_delay_seconds"] == 480

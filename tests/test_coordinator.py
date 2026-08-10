@@ -32,6 +32,31 @@ from custom_components.tesla_solar_charger.coordinator import (
 )
 
 
+class TestPersistedControls:
+    """Mode and master enable survive coordinator recreation."""
+
+    def test_restores_mode_and_master_enable(self, mock_hass, mock_config_entry):
+        mock_config_entry.options = {
+            **mock_config_entry.options,
+            "mode": Mode.CHARGE_NOW.value,
+            "master_enabled": False,
+        }
+
+        coordinator = TeslaSolarChargerCoordinator(mock_hass, mock_config_entry)
+
+        assert coordinator.mode is Mode.CHARGE_NOW
+        assert coordinator.master_enabled is False
+
+    def test_legacy_defaults_are_unchanged(self, mock_hass, mock_config_entry):
+        mock_config_entry.options.pop("mode", None)
+        mock_config_entry.options.pop("master_enabled", None)
+
+        coordinator = TeslaSolarChargerCoordinator(mock_hass, mock_config_entry)
+
+        assert coordinator.mode is Mode.SOLAR_ONLY
+        assert coordinator.master_enabled is True
+
+
 class TestReadPowerW:
     """Test _read_power_w helper method."""
 
